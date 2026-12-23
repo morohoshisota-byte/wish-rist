@@ -24,7 +24,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 <style>
 #splash{position:fixed;inset:0;z-index:100;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .45s,transform .45s}
 #splash.out{opacity:0;transform:scale(1.08);pointer-events:none}
-.sp-name{display:flex;font-size:52px;font-weight:900;letter-spacing:.08em;margin-left:.08em;line-height:1.15;overflow:hidden}
+.sp-name{display:flex;font-size:min(10.5vw,52px);white-space:nowrap;font-weight:900;letter-spacing:.08em;margin-left:.08em;line-height:1.15;overflow:hidden}
 .sp-name span{animation:sp-up .6s cubic-bezier(.2,.9,.2,1) backwards}
 .sp-line{width:200px;height:3px;background:#111;margin:10px 0 14px;animation:sp-line .7s .75s cubic-bezier(.7,0,.2,1) backwards}
 .sp-sub{font-size:15px;font-weight:600;letter-spacing:.5em;margin-left:.5em;animation:sp-sub .8s 1.1s cubic-bezier(.2,.8,.2,1) backwards}
@@ -32,8 +32,8 @@ button{cursor:pointer;background:none;border:0;padding:0}
 @keyframes sp-line{from{transform:scaleX(0)}}
 @keyframes sp-sub{from{opacity:0;letter-spacing:1.1em;margin-left:1.1em}}
 </style>
-<div id="splash" role="img" aria-label="EMIHO wish list">
-<div class="sp-name" aria-hidden="true"><span style="animation-delay:0.15s">E</span><span style="animation-delay:0.24s">M</span><span style="animation-delay:0.33s">I</span><span style="animation-delay:0.42s">H</span><span style="animation-delay:0.51s">O</span></div>
+<div id="splash" role="img" aria-label="SOTA&amp;EMIHO wish list">
+<div class="sp-name" aria-hidden="true"><span style="animation-delay:0.15s">S</span><span style="animation-delay:0.21s">O</span><span style="animation-delay:0.27s">T</span><span style="animation-delay:0.33s">A</span><span style="animation-delay:0.39s">&amp;</span><span style="animation-delay:0.45s">E</span><span style="animation-delay:0.51s">M</span><span style="animation-delay:0.57s">I</span><span style="animation-delay:0.63s">H</span><span style="animation-delay:0.69s">O</span></div>
 <div class="sp-line"></div>
 <div class="sp-sub" aria-hidden="true">wish list</div>
 </div>
