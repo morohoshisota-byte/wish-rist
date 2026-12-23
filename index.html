@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="ほしいもの">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff">
-<link rel="apple-touch-icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png?v=2">
 <style>
 :root{--ink:#111;--sub:#767676;--line:#e8e8e8;--bg:#fff;--soft:#f5f5f5;--accent:#e60033;color-scheme:light}
 *{box-sizing:border-box}
@@ -58,15 +58,17 @@ select{border:0;background:#fff;font-size:12px;padding:6px 0}
 .check{position:absolute;right:8px;bottom:8px;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid #ccc;display:grid;place-items:center;color:#bbb;box-shadow:0 1px 4px #0002}
 .check[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .info{padding:6px 10px 0;min-width:0}
-.shop{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.name{font-size:12px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.shop{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name{font-size:15px;font-weight:800;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .price{font-weight:800;font-size:15px}
 .acts{display:flex;gap:14px;align-items:center;margin-top:4px;font-size:12px}
 .acts a{color:var(--ink);font-weight:700;text-underline-offset:3px}
 .acts button{color:var(--sub);padding:4px 0}
 .list{grid-template-columns:1fr;gap:0}
 .list .card{flex-direction:row;padding:12px 16px;border-bottom:1px solid var(--line)}
-.list .thumb{width:104px;flex:none}
+.list .thumb{width:84px;height:100px;flex:none;align-self:flex-start}
+.list .name{font-size:17px}
+.list .price{margin-top:4px}
 .list .check{width:32px;height:32px;right:4px;bottom:4px}
 .list .info{flex:1;padding:0 0 0 12px}
 .empty{text-align:center;color:var(--sub);padding:56px 24px}
@@ -118,7 +120,7 @@ const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem('wish-'+k);l
 let db=null;
 const run=(mode,fn)=>new Promise((ok,ng)=>{const t=db.transaction('items',mode),r=fn(t.objectStore('items'));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>ng(t.error)});
 let items=[],ready=false,editing=null,file=null,armed=false;
-let view=pref('view')||'grid',showDone=pref('done')==='1';
+let view=pref('view2')||'list',showDone=pref('done')==='1';
 $('sort').value=pref('sort')||'new';
 const yen=n=>'¥'+n.toLocaleString('ja-JP');
 const el=(t,c,text)=>{const e=document.createElement(t);if(c)e.className=c;if(text!==undefined)e.textContent=text;return e};
@@ -132,8 +134,9 @@ function card(it){
   ck.setAttribute('aria-label',it.done?'ほしいものに戻す':'購入した');
   ck.onclick=()=>put({...it,done:!it.done,doneAt:it.done?0:Date.now()});
   th.append(ck);
+  info.append(el('div','name',it.name));
   if(it.shop)info.append(el('div','shop',it.shop));
-  info.append(el('div','name',it.name),el('div','price',it.price==null?'価格未定':yen(it.price)));
+  info.append(el('div','price',it.price==null?'価格未定':yen(it.price)));
   const acts=el('div','acts');
   if(/^https?:\/\//i.test(it.url||'')){const a=el('a','','商品ページ ›');a.href=it.url;a.target='_blank';a.rel='noopener noreferrer';acts.append(a)}
   const ed=el('button','','編集');ed.onclick=()=>open(it);acts.append(ed);
@@ -203,7 +206,7 @@ $('del').onclick=async()=>{
   try{await remove(editing);close()}catch{$('err').textContent='削除できませんでした。'}
 };
 $('sort').onchange=()=>{pref('sort',$('sort').value);render()};
-for(const [id,v] of [['vGrid','grid'],['vList','list']])$(id).onclick=()=>{view=v;pref('view',v);render()};
+for(const [id,v] of [['vGrid','grid'],['vList','list']])$(id).onclick=()=>{view=v;pref('view2',v);render()};
 $('toggle').onclick=()=>{showDone=!showDone;pref('done',showDone?'1':'0');render()};
 
 $('menu').onclick=()=>{$('backup').hidden=!$('backup').hidden;$('menu').setAttribute('aria-expanded',!$('backup').hidden)};
