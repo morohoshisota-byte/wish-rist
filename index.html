@@ -123,9 +123,11 @@ input{width:100%;border:1px solid #ccc;border-radius:2px;padding:11px;font-size:
 <div class="bar"><div class="wrap"><button class="primary" id="add" disabled>＋ アイテムを追加</button></div></div>
 <div class="sheet" id="sheet" hidden><form id="form" novalidate>
 <div class="fhead"><span id="ftitle">アイテムを追加</span><button type="button" id="close" aria-label="閉じる">✕</button></div>
+<label>商品ページのURL<input id="furl" type="url" inputmode="url" placeholder="https://"></label>
+<button class="ghost" type="button" id="auto">URLから自動入力</button>
+<p class="hint" id="autoMsg" role="status"></p>
 <label>商品名<em>必須</em><input id="fname" maxlength="100"></label>
 <label>価格（円）<input id="fprice" inputmode="numeric" placeholder="例 12800"></label>
-<label>商品ページのURL<input id="furl" type="url" inputmode="url" placeholder="https://"></label>
 <label>ブランド・ショップ名<input id="fshop" maxlength="60"></label>
 <label id="photoRow">写真（スクショでもOK）<input id="fphoto" type="file" accept="image/*"></label>
 <img id="preview" alt="選択中の写真" hidden>
@@ -238,7 +240,46 @@ function put(it){
   return true;
 }
 function remove(it){deleteDoc(doc(itemsCol(me.uid),it.id)).catch(()=>note('削除できませんでした。'))}
+// URLから商品情報を読み取る
+const RELAY='https://wishlist.morohoshisota.workers.dev/';
+let fetched='',autoRun=0;
+const firstUrl=t=>t.match(/https?:\/\/\S+/i)?.[0]||'';
+async function relay(key,value){
+  const r=await fetch(RELAY+'?'+key+'='+encodeURIComponent(value),{signal:AbortSignal.timeout(20000)});
+  if(!r.ok)throw 0;return r;
+}
+function resetAuto(){autoRun++;fetched='';$('autoMsg').textContent='';$('auto').disabled=false;$('save').disabled=false}
+async function autoFill(){
+  const url=firstUrl($('furl').value);
+  if(!url)return $('autoMsg').textContent='先に商品ページのURLを貼ってください。';
+  resetAuto();const run=autoRun;
+  $('furl').value=url;$('auto').disabled=true;$('save').disabled=true;$('autoMsg').textContent='読み取っています…';
+  try{
+    const d=await(await relay('url',url)).json();
+    if(run!==autoRun)return;
+    // 入力済みの欄は上書きしない
+    const got=[];
+    const fill=(id,v,label)=>{if(v&&!$(id).value.trim()){$(id).value=v;got.push(label)}};
+    fill('fname',d.name,'商品名');fill('fprice',d.price,'価格');fill('fshop',d.brand,'ブランド名');
+    if(d.image&&!file&&!editing?.photo){
+      try{
+        const photo=await shrink(await(await relay('image',d.image)).blob());
+        if(run!==autoRun)return;
+        if(!file){fetched=photo;$('preview').src=photo;$('preview').hidden=false;got.push('写真')}
+      }catch{}
+    }
+    if(run!==autoRun)return;
+    $('autoMsg').textContent=got.length?got.join('・')+'を入力しました。内容を確認してください。':'新しく入力できる項目はありませんでした。';
+  }catch{
+    if(run!==autoRun)return;
+    $('autoMsg').textContent='このページは読み取れませんでした。手入力してください。';
+  }
+  $('auto').disabled=false;$('save').disabled=false;
+}
+$('auto').onclick=autoFill;
+$('furl').onpaste=()=>setTimeout(autoFill);
 function open(it){
+  resetAuto();
   editing=it||null;file=null;armed=false;
   $('form').reset();$('err').textContent='';$('preview').hidden=true;
   $('ftitle').textContent=it?'アイテムを編集':'アイテムを追加';
@@ -267,7 +308,7 @@ $('form').onsubmit=async e=>{
   if(raw&&!/^\d{1,9}$/.test(raw))return $('err').textContent='価格は数字で入力してください。';
   if(url&&!m)return $('err').textContent='URLは https:// から始まる形で入力してください。';
   $('save').disabled=true;$('err').textContent='';
-  const old=editing;let photo=old?.photo||'';
+  const old=editing;let photo=fetched||old?.photo||'';
   if(file){try{photo=await shrink(file)}catch{$('save').disabled=false;return $('err').textContent='写真を保存できませんでした。写真を外すか、別の画像でお試しください。'}}
   const ok=put({done:false,doneAt:0,createdAt:Date.now(),...old,id:old?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,price:raw?Number(raw):null,url,shop:$('fshop').value.trim(),photo});
   $('save').disabled=false;
