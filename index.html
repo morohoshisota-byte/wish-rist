@@ -50,15 +50,16 @@ select{border:0;background:#fff;font-size:12px;padding:6px 0}
 .views{display:flex;gap:4px}
 .views button{width:32px;height:32px;display:grid;place-items:center;color:#bbb}
 .views button[aria-pressed=true]{color:var(--ink)}
+.tabs{display:flex}
+.tabs button{flex:1;min-width:0;padding:9px;font-weight:800;color:#aaa;border-bottom:3px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ink)}
 .note{margin:0;padding:8px 16px;background:#fff6d9;font-size:12px}
 </style>
 <header><div class="wrap">
 <h1>WISH LIST</h1>
-<button id="menu" aria-label="バックアップ" aria-expanded="false" style="position:absolute;right:8px;top:calc(env(safe-area-inset-top) + 7px);padding:4px 10px;font-size:20px">…</button>
-<div id="backup" hidden style="display:flex;gap:8px;padding:8px 16px;background:var(--soft)">
-<button id="exp" style="flex:1;padding:8px;background:#fff;border:1px solid #ccc">バックアップを書き出す</button>
-<button id="imp" style="flex:1;padding:8px;background:#fff;border:1px solid #ccc">バックアップを読み込む</button>
-<input id="impFile" type="file" accept=".json,application/json" hidden></div>
+<button id="menu" aria-label="設定" style="position:absolute;right:8px;top:calc(env(safe-area-inset-top) + 7px);padding:4px 10px;font-size:20px">…</button>
+<div class="tabs" role="group" aria-label="表示するリスト">
+<button id="tMine" aria-pressed="true">自分</button><button id="tPartner" aria-pressed="false">相手</button></div>
 <div class="summary"><span>ほしいもの<b id="count">0</b> 点</span><span>合計<b id="total">¥0</b></span></div>
 <div class="tools">
 <select id="sort" aria-label="並べ替え"><option value="new">新着順</option><option value="low">価格の安い順</option><option value="high">価格の高い順</option></select>
@@ -133,12 +134,61 @@ input{width:100%;border:1px solid #ccc;border-radius:2px;padding:11px;font-size:
 <button class="del" type="button" id="del" hidden>このアイテムを削除</button>
 </form></div>
 
+<style>
+#auth{position:fixed;inset:0;z-index:20;background:#fff;overflow:auto;padding:calc(env(safe-area-inset-top) + 48px) 24px 24px}
+#auth>div,#auth>form{max-width:360px;margin:0 auto}
+#auth form{background:none;padding:0;border-radius:0;max-height:none;overflow:visible}
+.ghost{display:block;width:100%;margin-top:10px;padding:13px;border:1px solid var(--ink);border-radius:2px;font-weight:800}
+.link{display:block;margin:16px auto 0;font-size:12px;color:var(--sub);text-decoration:underline}
+.code{display:block;font-size:13px;background:var(--soft);padding:10px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;font-weight:400}
+.hint{font-size:12px;color:var(--sub);margin:6px 0}
+</style>
+<div id="auth" hidden><form id="authForm" novalidate>
+<h2 style="margin:0;text-align:center;letter-spacing:.2em">WISH LIST</h2>
+<p class="hint" style="text-align:center">はじめての方はメールアドレスとパスワードを決めて「新規登録」</p>
+<label>メールアドレス<input id="email" type="email" autocomplete="username" autocapitalize="off"></label>
+<label>パスワード（6文字以上）<input id="pass" type="password" autocomplete="current-password"></label>
+<p class="err" id="authErr" role="alert"></p>
+<button class="primary" type="submit" id="login">ログイン</button>
+<button class="ghost" type="button" id="signup">新規登録</button>
+<button class="link" type="button" id="reset">パスワードを忘れた場合</button>
+</form></div>
+<div class="sheet" id="settings" hidden><form id="setForm" novalidate>
+<div class="fhead"><span>設定</span><button type="button" id="setClose" aria-label="閉じる">✕</button></div>
+<label>あなたのコード（相手に送る）<span class="code" id="myCode"></span></label>
+<button class="ghost" type="button" id="copy">コードをコピー</button>
+<label>あなたの名前（相手の画面に表示）<input id="myName" maxlength="20"></label>
+<label>相手のコード<input id="partnerCode" autocapitalize="off" autocorrect="off" placeholder="相手から届いたコードを貼る"></label>
+<p class="hint">お互いに相手のコードを入れて保存すると、リストが見られます。相手はあなたのリストを見るだけで、変更はできません。</p>
+<p class="err" id="setErr" role="alert"></p>
+<button class="primary" type="submit">保存する</button>
+<button class="ghost" type="button" id="exp">バックアップを書き出す</button>
+<button class="ghost" type="button" id="imp">バックアップを読み込む</button>
+<input id="impFile" type="file" accept=".json,application/json" hidden>
+<button class="link" type="button" id="logout">ログアウト</button>
+</form></div>
+
 <script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut}from'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import{initializeFirestore,persistentLocalCache,collection,doc,setDoc,deleteDoc,getDoc,onSnapshot}from'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+const app=initializeApp({
+  apiKey:"AIzaSyAhqTgp1AYkCe8srBq9QucRlAC4M3b99L0",
+  authDomain:"wish-list-e39ad.firebaseapp.com",
+  projectId:"wish-list-e39ad",
+  storageBucket:"wish-list-e39ad.firebasestorage.app",
+  messagingSenderId:"617553886162",
+  appId:"1:617553886162:web:d373a2ce09394fc40a660b"
+});
+const auth=getAuth(app),fs=initializeFirestore(app,{localCache:persistentLocalCache()});
 const $=id=>document.getElementById(id);
 const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem('wish-'+k);localStorage.setItem('wish-'+k,v)}catch{return null}};
-let db=null;
-const run=(mode,fn)=>new Promise((ok,ng)=>{const t=db.transaction('items',mode),r=fn(t.objectStore('items'));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>ng(t.error)});
-let items=[],ready=false,editing=null,file=null,armed=false;
+let me=null,mine=[],theirs=[],mineReady=false,theirsReady=false,theirsErr=false,tab='mine',profile={name:'',partner:''},partnerName='';
+let stopMine,stopProfile,stopTheirs,editing=null,file=null,armed=false;
+const itemsCol=uid=>collection(fs,'users',uid,'items');
+// 受け取ったデータは形をそろえてから使う
+const clean=(i,id)=>({id,name:String(i.name||''),shop:String(i.shop||''),url:String(i.url||''),price:Number.isFinite(i.price)?i.price:null,
+  photo:/^data:image\//.test(i.photo)?i.photo:'',done:!!i.done,doneAt:+i.doneAt||0,createdAt:+i.createdAt||0});
 let view=pref('view2')||'list',showDone=pref('done')==='1';
 $('sort').value=pref('sort')||'new';
 const yen=n=>'¥'+n.toLocaleString('ja-JP');
@@ -152,17 +202,21 @@ function card(it){
   const ck=el('button','check','✓');ck.setAttribute('aria-pressed',!!it.done);
   ck.setAttribute('aria-label',it.done?'ほしいものに戻す':'購入した');
   ck.onclick=()=>put({...it,done:!it.done,doneAt:it.done?0:Date.now()});
-  th.append(ck);
+  if(tab==='mine')th.append(ck);
   info.append(el('div','name',it.name));
   if(it.shop)info.append(el('div','shop',it.shop));
   info.append(el('div','price',it.price==null?'価格未定':yen(it.price)));
   const acts=el('div','acts');
   if(/^https?:\/\//i.test(it.url||'')){const a=el('a','','商品ページ ›');a.href=it.url;a.target='_blank';a.rel='noopener noreferrer';acts.append(a)}
-  const ed=el('button','','編集');ed.onclick=()=>open(it);acts.append(ed);
+  if(tab==='mine'){const ed=el('button','','編集');ed.onclick=()=>open(it);acts.append(ed)}
   info.append(acts);c.append(th,info);return c;
 }
 function render(){
-  const s=$('sort').value;
+  const s=$('sort').value,other=tab==='partner';
+  const items=other?theirs:mine,ready=other?theirsReady:mineReady;
+  $('tMine').setAttribute('aria-pressed',!other);$('tPartner').setAttribute('aria-pressed',other);
+  $('tPartner').textContent=partnerName||'相手';
+  document.querySelector('.bar').hidden=other;
   const want=items.filter(i=>!i.done).sort((a,b)=>s==='new'?b.createdAt-a.createdAt:s==='low'?(a.price??Infinity)-(b.price??Infinity):(b.price??-1)-(a.price??-1));
   const done=items.filter(i=>i.done).sort((a,b)=>b.doneAt-a.doneAt);
   $('count').textContent=want.length;
@@ -170,20 +224,20 @@ function render(){
   $('doneCount').textContent=done.length;
   for(const [id,arr] of [['list',want],['doneList',done]]){$(id).replaceChildren(...arr.map(card));$(id).classList.toggle('list',view==='list')}
   $('empty').hidden=ready&&want.length>0;
-  $('empty').textContent=ready?'ほしいものはまだありません。下のボタンから追加してください。':'読み込み中…';
+  $('empty').textContent=other&&!profile.partner?'右上の「…」で相手のコードを登録してください。'
+    :other&&theirsErr?'まだ見られません。相手がアプリの「…」で、あなたのコードを保存すると表示されます。'
+    :!ready?'読み込み中…':other?'相手のほしいものはまだありません。':'ほしいものはまだありません。下のボタンから追加してください。';
   $('doneList').hidden=!showDone;
   $('toggle').setAttribute('aria-expanded',showDone);
   $('toggleLabel').textContent=showDone?'非表示にする ▲':'表示する ▼';
   $('vGrid').setAttribute('aria-pressed',view==='grid');$('vList').setAttribute('aria-pressed',view==='list');
 }
-async function put(it){
-  try{await run('readwrite',o=>o.put(it));items=items.filter(x=>x.id!==it.id).concat(it);render();return true}
-  catch{note('保存できませんでした。iPhoneの空き容量を確認してください。');return false}
+function put(it){
+  const{id,...data}=it;
+  setDoc(doc(itemsCol(me.uid),id),data).catch(()=>note('保存できませんでした。通信状況を確認してください。'));
+  return true;
 }
-async function remove(it){
-  await run('readwrite',o=>o.delete(it.id));
-  items=items.filter(x=>x.id!==it.id);render();
-}
+function remove(it){deleteDoc(doc(itemsCol(me.uid),it.id)).catch(()=>note('削除できませんでした。'))}
 function open(it){
   editing=it||null;file=null;armed=false;
   $('form').reset();$('err').textContent='';$('preview').hidden=true;
@@ -215,22 +269,105 @@ $('form').onsubmit=async e=>{
   $('save').disabled=true;$('err').textContent='';
   const old=editing;let photo=old?.photo||'';
   if(file){try{photo=await shrink(file)}catch{$('save').disabled=false;return $('err').textContent='写真を保存できませんでした。写真を外すか、別の画像でお試しください。'}}
-  const ok=await put({done:false,doneAt:0,createdAt:Date.now(),...old,id:old?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,price:raw?Number(raw):null,url,shop:$('fshop').value.trim(),photo});
+  const ok=put({done:false,doneAt:0,createdAt:Date.now(),...old,id:old?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,price:raw?Number(raw):null,url,shop:$('fshop').value.trim(),photo});
   $('save').disabled=false;
   if(ok)close()
   else $('err').textContent='保存できませんでした。もう一度お試しください。';
 };
 $('del').onclick=async()=>{
   if(!armed){armed=true;$('del').textContent='もう一度押すと削除します';return}
-  try{await remove(editing);close()}catch{$('err').textContent='削除できませんでした。'}
+  remove(editing);close();
 };
 $('sort').onchange=()=>{pref('sort',$('sort').value);render()};
 for(const [id,v] of [['vGrid','grid'],['vList','list']])$(id).onclick=()=>{view=v;pref('view2',v);render()};
 $('toggle').onclick=()=>{showDone=!showDone;pref('done',showDone?'1':'0');render()};
 
-$('menu').onclick=()=>{$('backup').hidden=!$('backup').hidden;$('menu').setAttribute('aria-expanded',!$('backup').hidden)};
+function watchTheirs(){
+  stopTheirs?.();theirs=[];theirsReady=false;theirsErr=false;partnerName='';
+  const uid=profile.partner;if(!uid)return render();
+  getDoc(doc(fs,'users',uid)).then(d=>{if(uid===profile.partner){partnerName=String(d.data()?.name||'');render()}}).catch(()=>{});
+  stopTheirs=onSnapshot(itemsCol(uid),{includeMetadataChanges:true},q=>{
+    theirs=q.docs.map(d=>clean(d.data(),d.id));theirsReady=!(q.empty&&q.metadata.fromCache);render();
+  },()=>{theirs=[];theirsErr=true;render()});
+  render();
+}
+// 以前iPhone内に保存した分を一度だけ引き継ぐ
+async function migrate(uid){
+  if(pref('migrated'))return;
+  try{
+    const old=await new Promise((ok,ng)=>{
+      const r=indexedDB.open('wishlist',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'});
+      r.onsuccess=()=>{const q=r.result.transaction('items').objectStore('items').getAll();q.onsuccess=()=>ok(q.result);q.onerror=ng};
+      r.onerror=ng;
+    });
+    await Promise.all(old.map(({id,...data})=>setDoc(doc(itemsCol(uid),id),data)));
+    pref('migrated','1');
+    if(old.length)note('これまでの'+old.length+'件を引き継ぎました。');
+  }catch{note('以前の登録分を引き継げませんでした。通信状況を確認して開き直してください。')}
+}
+onAuthStateChanged(auth,user=>{
+  stopMine?.();stopProfile?.();stopTheirs?.();
+  me=user;mine=[];theirs=[];mineReady=false;profile={name:'',partner:''};partnerName='';tab='mine';note('');
+  $('auth').hidden=!!user;$('add').disabled=!user;$('settings').hidden=true;$('sheet').hidden=true;
+  render();
+  if(!user)return;
+  stopMine=onSnapshot(itemsCol(user.uid),{includeMetadataChanges:true},q=>{
+    mine=q.docs.map(d=>clean(d.data(),d.id));mineReady=!(q.empty&&q.metadata.fromCache);render();
+  },()=>note('読み込めませんでした。Firebaseのルールを確認してください。'));
+  stopProfile=onSnapshot(doc(fs,'users',user.uid),d=>{
+    const before=profile.partner;
+    profile={name:String(d.data()?.name||''),partner:String(d.data()?.partner||'')};
+    if(before!==profile.partner)watchTheirs();
+  },()=>{});
+  migrate(user.uid);
+});
+
+const authError=e=>({
+  'auth/invalid-credential':'メールアドレスかパスワードが違います。',
+  'auth/invalid-email':'メールアドレスの形を確認してください。',
+  'auth/email-already-in-use':'このメールアドレスは登録済みです。「ログイン」を押してください。',
+  'auth/weak-password':'パスワードは6文字以上にしてください。',
+  'auth/missing-password':'パスワードを入力してください。',
+  'auth/network-request-failed':'通信できませんでした。電波を確認してください。'
+}[e.code]||'うまくいきませんでした（'+e.code+'）');
+async function sign(fn){
+  $('authErr').textContent='';
+  try{await fn(auth,$('email').value.trim(),$('pass').value);$('pass').value=''}
+  catch(e){$('authErr').textContent=authError(e)}
+}
+$('authForm').onsubmit=e=>{e.preventDefault();sign(signInWithEmailAndPassword)};
+$('signup').onclick=()=>sign(createUserWithEmailAndPassword);
+$('reset').onclick=async()=>{
+  try{await sendPasswordResetEmail(auth,$('email').value.trim());$('authErr').textContent='再設定のメールを送りました。迷惑メールも確認してください。'}
+  catch(e){$('authErr').textContent=authError(e)}
+};
+
+const openSettings=()=>{
+  if(!me)return;
+  $('myCode').textContent=me.uid;$('myName').value=profile.name;$('partnerCode').value=profile.partner;
+  $('setErr').textContent='';$('copy').textContent='コードをコピー';$('settings').hidden=false;
+};
+const closeSettings=()=>$('settings').hidden=true;
+$('menu').onclick=openSettings;$('setClose').onclick=closeSettings;
+$('settings').onclick=e=>{if(e.target===$('settings'))closeSettings()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(me.uid);$('copy').textContent='コピーしました'}catch{$('copy').textContent='コードを長押ししてコピーしてください'}};
+$('setForm').onsubmit=e=>{
+  e.preventDefault();
+  const code=$('partnerCode').value.trim();
+  if(code&&(code===me.uid||!/^[A-Za-z0-9]{20,40}$/.test(code)))return $('setErr').textContent=code===me.uid?'これはあなたのコードです。相手のコードを入れてください。':'コードの形が違います。コピーし直してください。';
+  setDoc(doc(fs,'users',me.uid),{name:$('myName').value.trim(),partner:code},{merge:true}).catch(()=>note('設定を保存できませんでした。'));
+  closeSettings();
+};
+$('logout').onclick=()=>signOut(auth);
+$('tMine').onclick=()=>{tab='mine';render()};
+$('tPartner').onclick=()=>{
+  tab='partner';
+  if(!profile.partner){render();return openSettings()}
+  watchTheirs();
+};
 $('exp').onclick=async()=>{
-  const f=new File([JSON.stringify({app:'wishlist',items})],'wishlist-backup.json',{type:'application/json'});
+  const f=new File([JSON.stringify({app:'wishlist',items:mine})],'wishlist-backup.json',{type:'application/json'});
   if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch{}return}
   const a=el('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();
 };
@@ -239,19 +376,12 @@ $('impFile').onchange=async e=>{
   try{
     const d=JSON.parse(await e.target.files[0].text());
     if(d.app!=='wishlist'||!Array.isArray(d.items))throw 0;
-    const ok=d.items.filter(i=>i&&typeof i.id==='string'&&typeof i.name==='string').map(i=>({
-      id:i.id,name:i.name,shop:String(i.shop||''),url:String(i.url||''),price:Number.isFinite(i.price)?i.price:null,
-      photo:/^data:image\//.test(i.photo)?i.photo:'',done:!!i.done,doneAt:+i.doneAt||0,createdAt:+i.createdAt||0}));
-    await run('readwrite',o=>{ok.forEach(i=>o.put(i))});
-    items=await run('readonly',o=>o.getAll());render();note(ok.length+'件を読み込みました。');
-  }catch{note('このファイルは読み込めませんでした。')}
+    const ok=d.items.filter(i=>i&&/^[\w-]+$/.test(i.id)&&typeof i.name==='string');
+    ok.forEach(i=>put(clean(i,i.id)));closeSettings();note(ok.length+'件を読み込みました。');
+  }catch{$('setErr').textContent='このファイルは読み込めませんでした。'}
   e.target.value='';
 };
 render();
-const req=indexedDB.open('wishlist',1);
-req.onupgradeneeded=()=>req.result.createObjectStore('items',{keyPath:'id'});
-req.onsuccess=async()=>{db=req.result;items=await run('readonly',o=>o.getAll());ready=true;$('add').disabled=false;render();navigator.storage?.persist?.()};
-req.onerror=()=>note('保存領域を開けませんでした。プライベートブラウズを解除して開き直してください。');
 </script>
 </body>
 </html>
