@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ほしいものリスト</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ほしいもの">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--ink:#111;--sub:#767676;--line:#e8e8e8;--bg:#fff;--soft:#f5f5f5;--accent:#e60033;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+.wrap{max-width:640px;margin:0 auto}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;padding-top:env(safe-area-inset-top);background:#fff;z-index:5;border-bottom:1px solid var(--line)}
+h1{margin:0;text-align:center;font-size:17px;letter-spacing:.24em;font-weight:800;padding:13px 0 10px}
+.summary{display:flex;justify-content:space-between;padding:8px 16px;background:var(--ink);color:#fff;font-size:12px}
+.summary b{font-size:15px;margin-left:4px}
+.tools{display:flex;justify-content:space-between;align-items:center;padding:6px 16px}
+select{border:0;background:#fff;font-size:12px;padding:6px 0}
+.views{display:flex;gap:4px}
+.views button{width:32px;height:32px;display:grid;place-items:center;color:#bbb}
+.views button[aria-pressed=true]{color:var(--ink)}
+.note{margin:0;padding:8px 16px;background:#fff6d9;font-size:12px}
+</style>
+<header><div class="wrap">
+<h1>WISH LIST</h1>
+<button id="menu" aria-label="バックアップ" aria-expanded="false" style="position:absolute;right:8px;top:calc(env(safe-area-inset-top) + 7px);padding:4px 10px;font-size:20px">…</button>
+<div id="backup" hidden style="display:flex;gap:8px;padding:8px 16px;background:var(--soft)">
+<button id="exp" style="flex:1;padding:8px;background:#fff;border:1px solid #ccc">バックアップを書き出す</button>
+<button id="imp" style="flex:1;padding:8px;background:#fff;border:1px solid #ccc">バックアップを読み込む</button>
+<input id="impFile" type="file" accept=".json,application/json" hidden></div>
+<div class="summary"><span>ほしいもの<b id="count">0</b> 点</span><span>合計<b id="total">¥0</b></span></div>
+<div class="tools">
+<select id="sort" aria-label="並べ替え"><option value="new">新着順</option><option value="low">価格の安い順</option><option value="high">価格の高い順</option></select>
+<div class="views">
+<button id="vGrid" aria-label="2列表示"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M1 1h7v7H1zM10 1h7v7h-7zM1 10h7v7H1zM10 10h7v7h-7z"/></svg></button>
+<button id="vList" aria-label="1列表示"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M1 2h16v3H1zM1 7.5h16v3H1zM1 13h16v3H1z"/></svg></button>
+</div></div>
+</div></header>
+
+<style>
+.items{display:grid;grid-template-columns:1fr 1fr;gap:20px 2px}
+.card{min-width:0;display:flex;flex-direction:column}
+.thumb{position:relative;aspect-ratio:5/6;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.ph{font-size:34px;font-weight:800;color:#c4c4c4}
+.check{position:absolute;right:8px;bottom:8px;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid #ccc;display:grid;place-items:center;color:#bbb;box-shadow:0 1px 4px #0002}
+.check[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.info{padding:6px 10px 0;min-width:0}
+.shop{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name{font-size:12px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.price{font-weight:800;font-size:15px}
+.acts{display:flex;gap:14px;align-items:center;margin-top:4px;font-size:12px}
+.acts a{color:var(--ink);font-weight:700;text-underline-offset:3px}
+.acts button{color:var(--sub);padding:4px 0}
+.list{grid-template-columns:1fr;gap:0}
+.list .card{flex-direction:row;padding:12px 16px;border-bottom:1px solid var(--line)}
+.list .thumb{width:104px;flex:none}
+.list .check{width:32px;height:32px;right:4px;bottom:4px}
+.list .info{flex:1;padding:0 0 0 12px}
+.empty{text-align:center;color:var(--sub);padding:56px 24px}
+.boxhead{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:32px;padding:14px 16px;background:var(--soft);font-weight:800}
+.boxhead span:last-child{font-size:12px;font-weight:400;color:var(--sub)}
+#doneList{padding-top:2px}
+#doneList .thumb img,#doneList .ph{opacity:.5}
+#doneList .name,#doneList .price{color:var(--sub);text-decoration:line-through}
+</style>
+<main class="wrap">
+<p class="note" id="note" hidden></p>
+<div class="empty" id="empty">読み込み中…</div>
+<div class="items" id="list"></div>
+<button class="boxhead" id="toggle" aria-expanded="false"><span>完了BOX（<i id="doneCount" style="font-style:normal">0</i>）</span><span id="toggleLabel">表示する ▼</span></button>
+<div class="items" id="doneList" hidden></div>
+</main>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.primary{display:block;width:100%;background:var(--ink);color:#fff;font-weight:800;padding:14px;border-radius:2px}
+.primary:disabled{opacity:.4}
+.sheet{position:fixed;inset:0;background:#0007;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+form{background:#fff;width:100%;max-width:640px;max-height:92%;overflow:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom));border-radius:12px 12px 0 0}
+.fhead{display:flex;justify-content:space-between;align-items:center;padding:14px 0 4px;font-weight:800}
+label{display:block;font-size:12px;font-weight:700;margin-top:12px}
+label em{font-style:normal;color:var(--accent);margin-left:6px;font-size:11px}
+input{width:100%;border:1px solid #ccc;border-radius:2px;padding:11px;font-size:16px;margin-top:4px;background:#fff}
+.err{color:var(--accent);font-size:12px;min-height:18px;margin:8px 0}
+.del{display:block;margin:14px auto 0;color:var(--accent);font-size:13px;padding:6px}
+#preview{width:72px;height:86px;object-fit:cover;display:block;margin-top:6px}
+</style>
+<div class="bar"><div class="wrap"><button class="primary" id="add" disabled>＋ アイテムを追加</button></div></div>
+<div class="sheet" id="sheet" hidden><form id="form" novalidate>
+<div class="fhead"><span id="ftitle">アイテムを追加</span><button type="button" id="close" aria-label="閉じる">✕</button></div>
+<label>商品名<em>必須</em><input id="fname" maxlength="100"></label>
+<label>価格（円）<input id="fprice" inputmode="numeric" placeholder="例 12800"></label>
+<label>商品ページのURL<input id="furl" type="url" inputmode="url" placeholder="https://"></label>
+<label>ブランド・ショップ名<input id="fshop" maxlength="60"></label>
+<label id="photoRow">写真（スクショでもOK）<input id="fphoto" type="file" accept="image/*"></label>
+<img id="preview" alt="選択中の写真" hidden>
+<p class="err" id="err" role="alert"></p>
+<button class="primary" id="save" type="submit">保存する</button>
+<button class="del" type="button" id="del" hidden>このアイテムを削除</button>
+</form></div>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem('wish-'+k);localStorage.setItem('wish-'+k,v)}catch{return null}};
+let db=null;
+const run=(mode,fn)=>new Promise((ok,ng)=>{const t=db.transaction('items',mode),r=fn(t.objectStore('items'));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>ng(t.error)});
+let items=[],ready=false,editing=null,file=null,armed=false;
+let view=pref('view')||'grid',showDone=pref('done')==='1';
+$('sort').value=pref('sort')||'new';
+const yen=n=>'¥'+n.toLocaleString('ja-JP');
+const el=(t,c,text)=>{const e=document.createElement(t);if(c)e.className=c;if(text!==undefined)e.textContent=text;return e};
+const note=t=>{$('note').textContent=t;$('note').hidden=!t};
+
+function card(it){
+  const c=el('article','card'),th=el('div','thumb'),info=el('div','info');
+  const ph=()=>el('span','ph',Array.from(it.shop||it.name)[0]||'?');
+  if(it.photo){const i=el('img');i.src=it.photo;i.alt='';i.onerror=()=>i.replaceWith(ph());th.append(i)}else th.append(ph());
+  const ck=el('button','check','✓');ck.setAttribute('aria-pressed',!!it.done);
+  ck.setAttribute('aria-label',it.done?'ほしいものに戻す':'購入した');
+  ck.onclick=()=>put({...it,done:!it.done,doneAt:it.done?0:Date.now()});
+  th.append(ck);
+  if(it.shop)info.append(el('div','shop',it.shop));
+  info.append(el('div','name',it.name),el('div','price',it.price==null?'価格未定':yen(it.price)));
+  const acts=el('div','acts');
+  if(/^https?:\/\//i.test(it.url||'')){const a=el('a','','商品ページ ›');a.href=it.url;a.target='_blank';a.rel='noopener noreferrer';acts.append(a)}
+  const ed=el('button','','編集');ed.onclick=()=>open(it);acts.append(ed);
+  info.append(acts);c.append(th,info);return c;
+}
+function render(){
+  const s=$('sort').value;
+  const want=items.filter(i=>!i.done).sort((a,b)=>s==='new'?b.createdAt-a.createdAt:s==='low'?(a.price??Infinity)-(b.price??Infinity):(b.price??-1)-(a.price??-1));
+  const done=items.filter(i=>i.done).sort((a,b)=>b.doneAt-a.doneAt);
+  $('count').textContent=want.length;
+  $('total').textContent=yen(want.reduce((t,i)=>t+(i.price||0),0));
+  $('doneCount').textContent=done.length;
+  for(const [id,arr] of [['list',want],['doneList',done]]){$(id).replaceChildren(...arr.map(card));$(id).classList.toggle('list',view==='list')}
+  $('empty').hidden=ready&&want.length>0;
+  $('empty').textContent=ready?'ほしいものはまだありません。下のボタンから追加してください。':'読み込み中…';
+  $('doneList').hidden=!showDone;
+  $('toggle').setAttribute('aria-expanded',showDone);
+  $('toggleLabel').textContent=showDone?'非表示にする ▲':'表示する ▼';
+  $('vGrid').setAttribute('aria-pressed',view==='grid');$('vList').setAttribute('aria-pressed',view==='list');
+}
+async function put(it){
+  try{await run('readwrite',o=>o.put(it));items=items.filter(x=>x.id!==it.id).concat(it);render();return true}
+  catch{note('保存できませんでした。iPhoneの空き容量を確認してください。');return false}
+}
+async function remove(it){
+  await run('readwrite',o=>o.delete(it.id));
+  items=items.filter(x=>x.id!==it.id);render();
+}
+function open(it){
+  editing=it||null;file=null;armed=false;
+  $('form').reset();$('err').textContent='';$('preview').hidden=true;
+  $('ftitle').textContent=it?'アイテムを編集':'アイテムを追加';
+  $('fname').value=it?.name||'';$('fprice').value=it?.price??'';$('furl').value=it?.url||'';$('fshop').value=it?.shop||'';
+  if(it?.photo){$('preview').src=it.photo;$('preview').hidden=false}
+  $('del').hidden=!it;$('del').textContent='このアイテムを削除';
+  $('sheet').hidden=false;
+}
+const close=()=>$('sheet').hidden=true;
+$('add').onclick=()=>open();$('close').onclick=close;
+$('sheet').onclick=e=>{if(e.target===$('sheet'))close()};
+$('fphoto').onchange=e=>{file=e.target.files[0]||null;if(file){$('preview').src=URL.createObjectURL(file);$('preview').hidden=false}};
+async function shrink(f){
+  const bmp=await createImageBitmap(f),r=Math.min(1,700/Math.max(bmp.width,bmp.height));
+  const cv=el('canvas');cv.width=Math.round(bmp.width*r);cv.height=Math.round(bmp.height*r);
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(bmp,0,0,cv.width,cv.height);
+  return cv.toDataURL('image/jpeg',.82);
+}
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  const name=$('fname').value.trim(),raw=$('fprice').value.normalize('NFKC').replace(/[,円¥\s]/g,'');
+  let url=$('furl').value.trim();
+  // 共有ボタンの「商品名 https://…」形式にも対応
+  const m=url.match(/https?:\/\/\S+/i);if(m)url=m[0];
+  if(!name)return $('err').textContent='商品名を入力してください。';
+  if(raw&&!/^\d{1,9}$/.test(raw))return $('err').textContent='価格は数字で入力してください。';
+  if(url&&!m)return $('err').textContent='URLは https:// から始まる形で入力してください。';
+  $('save').disabled=true;$('err').textContent='';
+  const old=editing;let photo=old?.photo||'';
+  if(file){try{photo=await shrink(file)}catch{$('save').disabled=false;return $('err').textContent='写真を保存できませんでした。写真を外すか、別の画像でお試しください。'}}
+  const ok=await put({done:false,doneAt:0,createdAt:Date.now(),...old,id:old?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,price:raw?Number(raw):null,url,shop:$('fshop').value.trim(),photo});
+  $('save').disabled=false;
+  if(ok)close()
+  else $('err').textContent='保存できませんでした。もう一度お試しください。';
+};
+$('del').onclick=async()=>{
+  if(!armed){armed=true;$('del').textContent='もう一度押すと削除します';return}
+  try{await remove(editing);close()}catch{$('err').textContent='削除できませんでした。'}
+};
+$('sort').onchange=()=>{pref('sort',$('sort').value);render()};
+for(const [id,v] of [['vGrid','grid'],['vList','list']])$(id).onclick=()=>{view=v;pref('view',v);render()};
+$('toggle').onclick=()=>{showDone=!showDone;pref('done',showDone?'1':'0');render()};
+
+$('menu').onclick=()=>{$('backup').hidden=!$('backup').hidden;$('menu').setAttribute('aria-expanded',!$('backup').hidden)};
+$('exp').onclick=async()=>{
+  const f=new File([JSON.stringify({app:'wishlist',items})],'wishlist-backup.json',{type:'application/json'});
+  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch{}return}
+  const a=el('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();
+};
+$('imp').onclick=()=>$('impFile').click();
+$('impFile').onchange=async e=>{
+  try{
+    const d=JSON.parse(await e.target.files[0].text());
+    if(d.app!=='wishlist'||!Array.isArray(d.items))throw 0;
+    const ok=d.items.filter(i=>i&&typeof i.id==='string'&&typeof i.name==='string').map(i=>({
+      id:i.id,name:i.name,shop:String(i.shop||''),url:String(i.url||''),price:Number.isFinite(i.price)?i.price:null,
+      photo:/^data:image\//.test(i.photo)?i.photo:'',done:!!i.done,doneAt:+i.doneAt||0,createdAt:+i.createdAt||0}));
+    await run('readwrite',o=>{ok.forEach(i=>o.put(i))});
+    items=await run('readonly',o=>o.getAll());render();note(ok.length+'件を読み込みました。');
+  }catch{note('このファイルは読み込めませんでした。')}
+  e.target.value='';
+};
+render();
+const req=indexedDB.open('wishlist',1);
+req.onupgradeneeded=()=>req.result.createObjectStore('items',{keyPath:'id'});
+req.onsuccess=async()=>{db=req.result;items=await run('readonly',o=>o.getAll());ready=true;$('add').disabled=false;render();navigator.storage?.persist?.()};
+req.onerror=()=>note('保存領域を開けませんでした。プライベートブラウズを解除して開き直してください。');
+</script>
+</body>
+</html>
