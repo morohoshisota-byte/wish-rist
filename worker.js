@@ -53,6 +53,15 @@ function textPrice(html) {
   return m ? Number((m[1] || m[2]).replace(/,/g, "")) : 0;
 }
 
+// 商品のメイン写真だと分かる場所だけから取る（広告やアイコンは使わない）
+function amazonImage(html) {
+  const tag = html.match(/<img\b[^>]*\bid="(?:landingImage|main-image|imgBlkFront)"[^>]*>/)?.[0] || "";
+  const attr = n => tag.match(new RegExp("\\s" + n + '="(https:[^"]+)"'))?.[1];
+  const dynamic = unescape(tag.match(/data-a-dynamic-image="([^"]+)"/)?.[1]).match(/https:[^"]+/)?.[0];
+  const gallery = html.match(/['"](?:colorImages|imageGalleryData)['"][\s\S]{0,600}?"(?:hiRes|mainUrl|large)"\s*:\s*"(https:[^"]+)"/)?.[1];
+  return attr("data-old-hires") || attr("data-a-hires") || dynamic || gallery || attr("src") || "";
+}
+
 // AmazonはSNS向けの商品情報がないので、ページ内の決まった場所から読む
 function amazon(html) {
   const pick = re => html.match(re)?.[1] || "";
@@ -64,8 +73,7 @@ function amazon(html) {
     name: unescape(pick(/id="(?:productTitle|title)"[^>]*>\s*([^<]+)</)),
     price: Math.round(Number(price.replace(/,/g, ""))),
     brand: unescape(byline.replace(/^ブランド\s*[:：]\s*|のストアを表示$|^Visit the | Store$|^Brand:\s*/g, "")),
-    image: pick(/data-old-hires="(https:[^"]+)"/) || pick(/"hiRes"\s*:\s*"(https:[^"]+)"/)
-      || pick(/"large"\s*:\s*"(https:[^"]+)"/) || pick(/(https:\/\/m\.media-amazon\.com\/images\/I\/[^"&\s\\]+\.jpg)/)
+    image: amazonImage(html)
   };
 }
 
