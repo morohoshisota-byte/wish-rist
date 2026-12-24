@@ -25,7 +25,10 @@ export default {
       const cs = (type + " " + head).match(/charset=["']?([\w-]+)/i)?.[1] || "utf-8";
       let html;
       try { html = new TextDecoder(cs).decode(buf); } catch { html = new TextDecoder().decode(buf); }
-      return json(parse(html, res.url || target));
+      const data = parse(html, res.url || target);
+      const price = await uniqloPrice(html, res.url || target);
+      if (price) data.price = price;
+      return json(data);
     } catch {
       return json({ error: "failed" }, 502);
     }
@@ -60,6 +63,30 @@ function amazonImage(html) {
   const dynamic = unescape(tag.match(/data-a-dynamic-image="([^"]+)"/)?.[1]).match(/https:[^"]+/)?.[0];
   const gallery = html.match(/['"](?:colorImages|imageGalleryData)['"][\s\S]{0,600}?"(?:hiRes|mainUrl|large)"\s*:\s*"(https:[^"]+)"/)?.[1];
   return attr("data-old-hires") || attr("data-a-hires") || dynamic || gallery || attr("src") || "";
+}
+
+// ユニクロは価格を後から読み込むので、商品ページが使う価格データを読む
+async function uniqloPrice(html, url) {
+  const u = new URL(url);
+  const m = u.hostname === "www.uniqlo.com" && u.pathname.match(/^\/jp\/ja\/products\/(E\d{6}-\d{3})(?:\/(\d{2}))?/);
+  if (!m) return 0;
+  try {
+    const res = await fetch(`https://www.uniqlo.com/jp/api/commerce/v5/ja/products/${m[1]}/price-groups/${m[2] || "00"}/details`,
+      { headers: { "User-Agent": UA, "Accept": "application/json", "Accept-Language": "ja" } });
+    if (res.ok) {
+      const p = (await res.json()).result?.prices;
+      const v = Number(p?.promo?.value || p?.base?.value);
+      if (v > 0) return v;
+    }
+  } catch {}
+  // 取れない場合は、ページに埋め込まれたデータから探す
+  const i = html.indexOf('"' + m[1]);
+  const part = i < 0 ? "" : html.slice(i, i + 30000);
+  const prices = part.slice(Math.max(0, part.indexOf('"prices":')));
+  if (!prices.startsWith('"prices":')) return 0;
+  const near = prices.slice(0, 600);
+  const v = near.match(/"promo":\{(?:[^{}]|\{[^{}]*\})*?"value":(\d+)/) || near.match(/"value":(\d+)/);
+  return v ? Number(v[1]) : 0;
 }
 
 // AmazonはSNS向けの商品情報がないので、ページ内の決まった場所から読む
