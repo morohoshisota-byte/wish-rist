@@ -246,7 +246,7 @@ let fetched='',autoRun=0;
 const firstUrl=t=>t.match(/https?:\/\/\S+/i)?.[0]||'';
 async function relay(key,value){
   const r=await fetch(RELAY+'?'+key+'='+encodeURIComponent(value),{signal:AbortSignal.timeout(20000)});
-  if(!r.ok)throw 0;return r;
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.status?'サイト側が拒否：'+e.status:'中継エラー：'+r.status)}return r;
 }
 function resetAuto(){autoRun++;fetched='';$('autoMsg').textContent='';$('auto').disabled=false;$('save').disabled=false}
 async function autoFill(){
@@ -270,9 +270,9 @@ async function autoFill(){
     }
     if(run!==autoRun)return;
     $('autoMsg').textContent=got.length?got.join('・')+'を入力しました。内容を確認してください。':'新しく入力できる項目はありませんでした。';
-  }catch{
+  }catch(e){
     if(run!==autoRun)return;
-    $('autoMsg').textContent='このページは読み取れませんでした。手入力してください。';
+    $('autoMsg').textContent='このページは読み取れませんでした（'+(e.message||'通信エラー')+'）。手入力してください。';
   }
   $('auto').disabled=false;$('save').disabled=false;
 }
